@@ -1,0 +1,87 @@
+# Pocket Money Flow
+
+A local-first Progressive Web App for personal finances and ride-hailing driver finances. The application UI is written in Brazilian Portuguese; source code, identifiers, tests, and project documentation are written in English.
+
+## Current release: 0.1.0 (development MVP)
+
+- Local encrypted profiles, password unlock, and automatic inactivity lock.
+- Personal income and expense tracking, search, categories, payment status, installment schedules, and finite monthly recurrence schedules.
+- Credit cards, invoice dates, outstanding limits, and invoice settlement without duplicate expense records.
+- Weekly/monthly/yearly reports, category breakdowns, financial calendar, and period notes.
+- Optional driver module: weekly income, operating expenses, hours, kilometers, rides, goals, and unit economics.
+- Encrypted daily local snapshots (seven most recent days of use), encrypted JSON export, and restore.
+- Responsive light/dark UI, web app manifest, offline asset cache, and a GitHub Pages deployment workflow.
+- Optional Google Drive backup upload adapter, disabled until an OAuth web client ID is configured. Cloud authorization and upload require integration testing with a real Google account.
+
+## Prerequisites and local development
+
+Use Node.js 22.18+ or a newer supported LTS version and npm. From the project directory:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. Use a new test profile and a password of at least eight characters. The application requires a secure context for Web Crypto (localhost qualifies; other hosts must use HTTPS).
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+With Google Chrome installed, run `npm run test:e2e` after building for browser regression coverage (including offline reload, encrypted storage, and mobile navigation).
+
+The production build generates `dist/`, including a versioned service worker and asset precache. Test installation/offline behavior against `npm run preview`, not the development server. On Android, install from the browser menu. On iOS, use Safari's Share menu and Add to Home Screen.
+
+## Source organization
+
+```text
+src/
+  domain/         Models, calendar arithmetic, monetary calculations
+  data/           IndexedDB repository, encryption, backups, Drive adapter
+  components/     Brazilian Portuguese UI, feature screens and forms
+  App.tsx         Session controller, navigation, serialized persistence
+  main.tsx        React entry point and service worker registration
+  styles.css      Responsive design system
+public/          PWA manifest and icons
+scripts/         Icon and service worker generators
+tests/           Financial and browser regression tests
+.github/         GitHub Pages deployment workflow
+docs/            Architecture, scope, and rollout notes
+```
+
+## GitHub Pages setup
+
+Create a repository named `pocket-money-flow`. Push this project to its `main` branch. In **Settings → Pages**, select **GitHub Actions** as the deployment source. The included workflow installs dependencies, runs unit tests, builds the PWA, and publishes `dist/`.
+
+The Vite base path is relative so it works at a GitHub project subpath. Use a dedicated origin for sensitive production data where practical: projects under the same `username.github.io` origin can access origin-level IndexedDB. Keep unrelated and untrusted scripts away from that origin. The encrypted vault provides an additional layer, but cannot protect an unlocked session against malicious same-origin JavaScript.
+
+## Google Drive (optional, configuration required)
+
+1. In Google Cloud Console, create a project, enable the Google Drive API, and configure the OAuth consent screen.
+2. Create an OAuth **Web application** client, add `http://localhost:5173`, `http://127.0.0.1:5173`, and the deployed HTTPS origin as authorized JavaScript origins as applicable. For preview, authorize the actual preview origin as well.
+3. Copy `.env.example` to `.env.local` and set `VITE_GOOGLE_CLIENT_ID`. For Pages, create the repository Actions variable `VITE_GOOGLE_CLIENT_ID`.
+4. Never put a client secret or refresh token in the frontend, Git repository, or build variables.
+5. Open Settings, prepare the connection, then explicitly authorize Google Drive. Only the `drive.file` scope is requested. The app writes an encrypted snapshot file to the selected Google account; it updates the same day's file for the current local profile.
+
+The token stays in memory while the Settings component is mounted. The user must reconnect when it expires or the session ends. Guaranteed unattended cloud backup, cross-session Google sign-in, automatic cloud retention, and cloud restore discovery are not implemented in this release. Download a Drive backup and import it manually to restore. No Google app installation is required on compatible browsers. Consult Google's OAuth testing/publishing requirements before sharing the integration with other users.
+
+## Security and data recovery
+
+- IndexedDB stores an AES-256-GCM encrypted vault. The key is derived from the local password using PBKDF2-SHA-256 (600,000 iterations and a random 128-bit salt).
+- Each write uses a fresh random 96-bit IV and compares the previous encrypted record to detect conflicting writes across tabs. The key is kept only in the unlocked application session.
+- Profile name and identifiers, vault salt/IV, backup date, and backup file metadata are not secret. Financial records and preferences are encrypted.
+- Unlock requires the correct password. There is no server-side password recovery. Keep your password and encrypted backups securely outside the browser's local storage.
+- Daily local backups are retained for seven distinct dates of use and updated after successful writes; they share the same storage risk as the local database. Export external backups regularly.
+- This is an early-stage development release, not a security-audited financial system. Device compromise, malicious scripts while unlocked, and browser storage eviction remain risks.
+
+## Next milestones
+
+1. Validate the PWA on actual Android and iOS devices and complete accessibility checks.
+2. Configure the real Google OAuth client and verify Google account identity linking, consent, upload and restore.
+3. Add opt-in daily cloud backup orchestration, automatic retention, and pending backup status, respecting browser token expiry and background execution restrictions.
+4. Add migration fixtures, password change, stronger import schema validation, richer category administration, and extended browser tests.
+5. Evaluate a future Java/Spring Boot API and PostgreSQL synchronization without changing the domain models.
+
+See `docs/ARCHITECTURE.md` for the design decisions and business rules.
