@@ -10,8 +10,12 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 - Weekly/monthly/yearly reports, category breakdowns, financial calendar, and period notes.
 - Optional driver module: weekly income, operating expenses, hours, kilometers, rides, goals, and unit economics.
 - Encrypted daily local snapshots (seven most recent days of use), encrypted JSON export, and restore.
-- Responsive light/dark UI, web app manifest, offline asset cache, and a GitHub Pages deployment workflow.
+- Mobile-first responsive light/dark UI, web app manifest, offline asset cache, and a GitHub Pages deployment workflow.
 - Optional Google Drive backup upload adapter, disabled until an OAuth web client ID is configured. Cloud authorization and upload require integration testing with a real Google account.
+
+## Mobile-first layout
+
+Phones use the default layout, bottom navigation, and bottom-sheet forms. At 701px, the interface progressively gains space and additional columns while retaining touch navigation. At 1024px, the desktop sidebar replaces the bottom navigation; at 1200px, the dashboard expands into two columns. Safe-area insets and 16px form fields support mobile PWA use.
 
 ## Prerequisites and local development
 

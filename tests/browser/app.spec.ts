@@ -66,3 +66,33 @@ test('driver records and mobile navigation', async ({ page }, testInfo) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath('dashboard-mobile.png'), fullPage: true });
 });
+
+test('mobile-first layout fits phones, tablets, and desktops', async ({ page }) => {
+  test.setTimeout(60_000);
+  const widths = [320, 390, 768, 1024, 1360];
+  const assertNoOverflow = async (width: number, screen: string) => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${screen} at ${width}px`).toBeTruthy();
+  };
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/');
+  await assertNoOverflow(320, 'Sign-in');
+  await createLocalProfile(page);
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    const mobile = width < 1024;
+    const navigation = page.getByRole('navigation', { name: mobile ? /móvel/ : /principal/ });
+    await expect(navigation).toBeVisible();
+    const otherNavigation = page.getByRole('navigation', { name: mobile ? /principal/ : /móvel/ });
+    await expect(otherNavigation).toBeHidden();
+    for (const name of [/Início/, /Cartões/, /Relatórios/, /Mais/]) {
+      await navigation.getByRole('button', { name }).click();
+      await assertNoOverflow(width, name.source);
+    }
+    await page.getByRole('button', { name: 'Novo lançamento', exact: true }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await assertNoOverflow(width, 'Transaction form');
+    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
+  }
+});
