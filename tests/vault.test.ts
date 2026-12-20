@@ -1,9 +1,23 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createProfile, dailyBackup, db, makeBackup, readBackup, saveProfile, unlockProfile, deleteProfile } from '../src/data/vault.ts';
+import { createProfile, dailyBackup, db, makeBackup, readBackup, saveProfile, unlockProfile, deleteProfile, rememberSession, resumeSession, forgetSession, encryptVault, decryptVault } from '../src/data/vault.ts';
+import { emptyVault } from '../src/domain/model.ts';
 
 test('vault encryption, wrong-password rejection, independent profiles, backup restore, and conflict detection', async () => {
+  // Exercise the real version-1 to version-2 migration before opening the app DB.
+  const legacy = new Dexie('pocket-money-flow-v1');
+  legacy.version(1).stores({ profiles: 'id, name', backups: 'id, profileId, day, createdAt' });
+  const legacyKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const legacyEncrypted = await encryptVault({ ...emptyVault(), notes: { existing: 'Keep this record' } }, legacyKey, '');
+  const createdAt = new Date().toISOString();
+  await legacy.table('profiles').add({ id: 'legacy', name: 'Legacy', createdAt, encrypted: legacyEncrypted });
+  await legacy.table('backups').add({ id: 'legacy:2026-12-20', profileId: 'legacy', day: '2026-12-20', createdAt, encrypted: legacyEncrypted });
+  legacy.close();
+  const migrated = await db.profiles.get('legacy');
+  assert.equal((await decryptVault(migrated!.encrypted, legacyKey)).notes.existing, 'Keep this record');
+  assert.equal(await db.backups.where('profileId').equals('legacy').count(), 1);
   const first = await createProfile('First User', 'test-password-123');
   const second = await createProfile('Second User', 'test-password-456');
   const state = { ...first.data, notes: { example: 'Private note' } };
@@ -22,5 +36,14 @@ test('vault encryption, wrong-password rejection, independent profiles, backup r
   await deleteProfile(first.profile.id);
   assert.equal(await db.backups.where('profileId').equals(first.profile.id).count(), 0);
   assert.ok(await db.profiles.get(second.profile.id));
+  await rememberSession(second);
+  assert.equal((await resumeSession())?.profile.id, second.profile.id);
+  assert.equal((await resumeSession())?.key.extractable, false);
+  assert.equal(await db.sessions.count(), 1);
+  await forgetSession();
+  assert.equal(await resumeSession(), null);
+  await rememberSession(second);
+  await deleteProfile(second.profile.id);
+  assert.equal(await resumeSession(), null);
   db.close();
 });

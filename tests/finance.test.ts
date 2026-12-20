@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonths, createSchedule, firstInvoiceDate, settleCardInvoice, summarize, toCents, weekStart } from '../src/domain/finance.ts';
+import { addMonths, createSchedule, firstInvoiceDate, formatMoneyInput, parseMoneyInput, settleCardInvoice, summarize, toCents, weekStart } from '../src/domain/finance.ts';
 import type { Card, Transaction } from '../src/domain/model.ts';
 
 const base: Omit<Transaction,'id'> = { type:'expense', area:'personal', amount:10001, description:'Test', categoryId:'housing', date:'2026-01-31', status:'settled', method:'pix', notes:'' };
 const card: Card = { id:'card', name:'Card', owner:'Owner', limit:100000, closingDay:3, dueDay:10, color:'#123456' };
 test('currency parsing rejects fractional cents and supports Brazilian notation',()=>{assert.equal(toCents('1.234,56'),123456);assert.equal(toCents('0.01'),1);assert.ok(Number.isNaN(toCents('1,001')));assert.ok(Number.isNaN(toCents('-1')));});
+test('currency input advances the decimal separator and preserves exact cents',()=>{assert.equal(formatMoneyInput(1),'0,01');assert.equal(formatMoneyInput(12),'0,12');assert.equal(formatMoneyInput(123),'1,23');assert.equal(formatMoneyInput(123456),'1.234,56');assert.equal(parseMoneyInput('R$ 1.234,56'),123456);assert.equal(parseMoneyInput(''),null);assert.equal(parseMoneyInput('99999999999999999999'),null);assert.equal(formatMoneyInput(Number.MAX_SAFE_INTEGER),'90.071.992.547.409,91');});
 test('month arithmetic clamps short months without losing the original day',()=>{assert.equal(addMonths('2026-01-31',1),'2026-02-28');assert.equal(addMonths('2026-01-31',2),'2026-03-31');});
 test('installment splits preserve every cent and generate distinct due dates',()=>{const items=createSchedule(base,'installment',3);assert.equal(items.reduce((sum,item)=>sum+item.amount,0),10001);assert.deepEqual(items.map(item=>item.date),['2026-01-31','2026-02-28','2026-03-31']);assert.equal(items[1].status,'pending');});
 test('recurring entries keep the full monthly amount',()=>{const items=createSchedule(base,'recurring',3);assert.equal(summarize(items).expense,30003);});

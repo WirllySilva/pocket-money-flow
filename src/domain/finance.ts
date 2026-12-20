@@ -1,6 +1,20 @@
 import type { Card, Transaction, ScheduleType } from './model.ts';
 
 export const currency = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+// Currency entry uses the typed digits as integer cents, so decimal separators
+// move automatically without introducing floating-point rounding.
+export function formatMoneyInput(cents: number | null): string {
+  if (cents === null) return '';
+  const digits = String(cents).padStart(3, '0');
+  return `${digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${digits.slice(-2)}`;
+}
+
+export function parseMoneyInput(text: string): number | null {
+  const digits = text.replace(/\D/g, '');
+  if (!digits) return null;
+  const cents = Number(digits);
+  return Number.isSafeInteger(cents) ? cents : null;
+}
 export function toCents(value: string): number {
   const normalized = value.trim().replace(/\s/g, '').replace(/^R\$/, '');
   const standard = normalized.includes(',') ? normalized.replace(/\./g, '').replace(',', '.') : normalized;

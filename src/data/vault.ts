@@ -6,13 +6,17 @@ export interface EncryptedPayload { salt: string; iv: string; ciphertext: string
 export interface Profile { id: string; name: string; createdAt: string; encrypted: EncryptedPayload; }
 export interface LocalBackup { id: string; profileId: string; day: string; createdAt: string; encrypted: EncryptedPayload; }
 export interface BackupFile { format: 'pocket-money-flow'; version: 1; createdAt: string; profileName: string; encrypted: EncryptedPayload; }
+export interface Session { profile: Profile; key: CryptoKey; data: VaultData; }
+interface RememberedSession { id: 'active'; profileId: string; key: CryptoKey; }
 
 class PocketDatabase extends Dexie {
   profiles!: Table<Profile, string>;
   backups!: Table<LocalBackup, string>;
+  sessions!: Table<RememberedSession, string>;
   constructor() {
     super('pocket-money-flow-v1');
     this.version(1).stores({ profiles: 'id, name', backups: 'id, profileId, day, createdAt' });
+    this.version(2).stores({ profiles: 'id, name', backups: 'id, profileId, day, createdAt', sessions: 'id, profileId' });
   }
 }
 export const db = new PocketDatabase();
@@ -48,6 +52,29 @@ export async function decryptVault(payload: EncryptedPayload, key: CryptoKey): P
 export async function unlockProfile(profile: Profile, password: string) {
   const key = await deriveKey(password, decode(profile.encrypted.salt));
   return { key, data: await decryptVault(profile.encrypted, key) };
+}
+// Store a non-extractable Web Crypto key, never the user's password.
+// Remembered sessions intentionally trade password-at-launch for convenience.
+export async function rememberSession(session: Session): Promise<void> {
+  await db.sessions.put({ id: 'active', profileId: session.profile.id, key: session.key });
+}
+export async function resumeSession(): Promise<Session | null> {
+  const remembered = await db.sessions.get('active');
+  if (!remembered) return null;
+  const profile = await db.profiles.get(remembered.profileId);
+  if (!profile) {
+    await forgetSession();
+    return null;
+  }
+  try {
+    return { profile, key: remembered.key, data: await decryptVault(profile.encrypted, remembered.key) };
+  } catch {
+    await forgetSession();
+    return null;
+  }
+}
+export async function forgetSession(): Promise<void> {
+  await db.sessions.delete('active');
 }
 export async function createProfile(name: string, password: string, data = emptyVault()) {
   if (!name.trim() || password.length < 8) throw new Error('Invalid credentials');
@@ -90,8 +117,9 @@ export function downloadBackup(profile: Profile) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function deleteProfile(id: string) {
-  await db.transaction('rw', db.profiles, db.backups, async () => {
+  await db.transaction('rw', db.profiles, db.backups, db.sessions, async () => {
     await db.backups.where('profileId').equals(id).delete();
     await db.profiles.delete(id);
+    await db.sessions.where('profileId').equals(id).delete();
   });
 }

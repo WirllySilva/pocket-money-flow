@@ -1,18 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ChevronRight, LockKeyhole, ShieldCheck, UserRound, Wallet } from 'lucide-react';
-import { createProfile, db, readBackup, unlockProfile, type Profile } from '../data/vault';
-import type { VaultData } from '../domain/model';
+import { createProfile, db, readBackup, unlockProfile, type Profile, type Session } from '../data/vault';
 import { Logo } from './ui';
-
-export interface Session {
-  profile: Profile;
-  key: CryptoKey;
-  data: VaultData;
-}
 
 type LoginMode = 'unlock' | 'create' | 'restore';
 
-export default function Login({ unlock }: { unlock: (session: Session) => void }) {
+export default function Login({ unlock }: { unlock: (session: Session) => Promise<void> }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
@@ -61,17 +54,17 @@ export default function Login({ unlock }: { unlock: (session: Session) => void }
         // Read the latest record before unlocking, including changes in another tab.
         const profile = await db.profiles.get(selected.id);
         if (!profile) throw new Error('Profile unavailable');
-        unlock({ profile, ...await unlockProfile(profile, password) });
+        await unlock({ profile, ...await unlockProfile(profile, password) });
       } else if (mode === 'restore') {
         if (!file) throw new Error('Missing backup');
         const result = await readBackup(file, password);
-        unlock(await createProfile(result.name, password, result.data));
+        await unlock(await createProfile(result.name, password, result.data));
       } else {
         if (password.length < 8 || password !== confirmation || !name.trim()) {
           setError('Informe seu nome e uma senha de pelo menos 8 caracteres, confirmada corretamente.');
           return;
         }
-        unlock(await createProfile(name, password));
+        await unlock(await createProfile(name, password));
       }
     } catch {
       setError(mode === 'create'
@@ -175,7 +168,7 @@ export default function Login({ unlock }: { unlock: (session: Session) => void }
                 {mode !== 'restore' && <button className="text-button" disabled={busy} onClick={() => choose('restore')}>Restaurar backup</button>}
               </div>
             </>}
-          <p className="login-footer"><ShieldCheck size={17} /> Seus dados ficam neste navegador. Para acessar em outro, restaure um backup.</p>
+          <p className="login-footer"><ShieldCheck size={17} /> Você permanecerá conectado neste navegador até sair do perfil. Use apenas em dispositivos de confiança.</p>
         </div>
       </main>
     </div>

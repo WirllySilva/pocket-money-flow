@@ -4,7 +4,7 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 
 ## Current release: 0.1.0 (development MVP)
 
-- Login-first entry screen, local encrypted profiles, password unlock, and automatic inactivity lock.
+- Login-first entry screen for new or signed-out browsers, local encrypted profiles, and persistent local sessions with explicit sign-out.
 - Personal income and expense tracking, search, categories, payment status, installment schedules, and finite monthly recurrence schedules.
 - Credit cards, invoice dates, outstanding limits, and invoice settlement without duplicate expense records.
 - Weekly/monthly/yearly reports, category breakdowns, financial calendar, and period notes.
@@ -19,7 +19,9 @@ Phones use the default layout, bottom navigation, and bottom-sheet forms. At 701
 
 ## Local login and browser isolation
 
-The app opens on the login screen, including on a first visit. Select an existing local profile to unlock it, create a new profile, or restore an encrypted backup. Profiles and financial records are stored in the browser's IndexedDB; a different browser, browser profile, private session, or storage partition does not automatically share these records. Opening the app elsewhere does not delete the source profile.
+The app opens on the login screen on a first visit or after sign-out. Select an existing local profile to unlock it, create a new profile, or restore an encrypted backup. After successful authentication, it remembers one active profile in that browser and restores the latest encrypted vault on reopening, even offline. Sign-out removes the remembered key and returns to login without deleting any financial data. Other open tabs receive a sign-out signal when BroadcastChannel is supported. Profiles and financial records are stored in the browser's IndexedDB; a different browser, browser profile, private session, or storage partition does not automatically share these records. Opening the app elsewhere does not delete the source profile.
+
+The home and driver dashboards have an accessible mode switch, and driver mode uses its own dark palette without changing the user's personal theme preference. Monetary fields use a shared Brazilian currency mask, treating typed digits as integer cents. Forms open in a fixed modal sheet with vertical scrolling and the background page locked.
 
 To transfer a copy, export an encrypted backup from Settings, open the app in the target browser, select Restore backup on the login screen, and enter the backup password. The restored profile is an independent copy, not a synchronized account. Keep external backups and use a consistent browser/site origin for everyday access. Automatic cross-browser synchronization requires an additional shared storage service and is outside the current local-only scope.
 
@@ -80,9 +82,10 @@ The token stays in memory while the Settings component is mounted. The user must
 ## Security and data recovery
 
 - IndexedDB stores an AES-256-GCM encrypted vault. The key is derived from the local password using PBKDF2-SHA-256 (600,000 iterations and a random 128-bit salt).
-- Each write uses a fresh random 96-bit IV and compares the previous encrypted record to detect conflicting writes across tabs. The key is kept only in the unlocked application session.
+- Each write uses a fresh random 96-bit IV and compares the previous encrypted record to detect conflicting writes across tabs. A non-extractable Web Crypto key is stored in a separate IndexedDB session table after successful login; no password or raw key material is saved. The additive database migration preserves existing profiles and backups.
 - Profile name and identifiers, vault salt/IV, backup date, and backup file metadata are not secret. Financial records and preferences are encrypted.
-- Unlock requires the correct password. There is no server-side password recovery. Keep your password and encrypted backups securely outside the browser's local storage.
+- Explicit sign-out deletes the remembered key. After sign-out (or if the browser clears storage or cannot persist CryptoKey objects), unlock requires the correct password. There is no server-side password recovery. Keep your password and encrypted backups securely outside the browser's local storage.
+- Persistent login prioritizes convenience over password-at-launch protection: anyone who can open the app on the trusted device can access the active profile. Same-origin scripts can use the remembered key even though they cannot export its raw material. Always sign out on shared devices; encrypted exports remain password-protected and do not contain the remembered session.
 - Daily local backups are retained for seven distinct dates of use and updated after successful writes; they share the same storage risk as the local database. Export external backups regularly.
 - This is an early-stage development release, not a security-audited financial system. Device compromise, malicious scripts while unlocked, and browser storage eviction remain risks.
 

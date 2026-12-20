@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, BriefcaseBusiness, CarFront, Ellipsis, Fuel, Gift, GraduationCap, HeartPulse, House, ShoppingBasket, Sparkles, TrendingUp, Utensils, Wallet, Wrench, X, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import type { Category, Transaction, VaultData } from '../domain/model';
 import { currency, displayDate } from '../domain/finance';
 
@@ -20,6 +20,23 @@ export function Empty({ title, detail, action }: { title: string; detail: string
   return <div className="empty-state"><span className="empty-icon"><Wallet size={25}/></span><strong>{title}</strong><p>{detail}</p>{action}</div>;
 }
 export function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  useLayoutEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const scrollY = window.scrollY;
+    const scrollX = window.scrollX;
+    const previousBody = body.style.cssText;
+    const previousHtml = html.style.cssText;
+    // Keep the mobile page behind the sheet stationary, including on iOS.
+    html.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    Object.assign(body.style, { position: 'fixed', top: `-${scrollY}px`, left: `-${scrollX}px`, width: '100%', overflow: 'hidden' });
+    return () => {
+      body.style.cssText = previousBody;
+      html.style.cssText = previousHtml;
+      window.scrollTo(scrollX, scrollY);
+    };
+  }, []);
   return <div className="modal-backdrop" onClick={close}><section className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}><div className="modal-header"><h2>{title}</h2><button className="icon-button" aria-label="Fechar" onClick={close}><X size={22}/></button></div>{children}</section></div>;
 }
 export function TransactionList({ items, data, onSelect }: { items: Transaction[]; data: VaultData; onSelect: (item: Transaction) => void }) {

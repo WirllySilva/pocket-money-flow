@@ -32,6 +32,15 @@ test('local profile, encrypted storage, transaction persistence and offline relo
   expect(storage).not.toContain('Test grocery');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
+  await expect(page.getByText('Test grocery')).toBeVisible();
+  const reopened = await context.newPage();
+  await reopened.goto('/');
+  await expect(reopened.getByText('Test grocery')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: 'Mais' }).click();
+  await page.getByRole('button', { name: 'Sair do perfil' }).click();
+  await expect(reopened.getByRole('heading', { name: 'Entrar no seu perfil' })).toBeVisible();
+  await reopened.close();
+  await page.reload();
   await page.getByLabel('Senha local', { exact: true }).fill('wrong-password');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Senha incorreta');
@@ -41,8 +50,6 @@ test('local profile, encrypted storage, transaction persistence and offline relo
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await context.setOffline(true);
   await page.goto('/');
-  await page.getByLabel('Senha local', { exact: true }).fill('test-password-123');
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByText('Test grocery')).toBeVisible();
   await context.setOffline(false);
 });
@@ -134,9 +141,6 @@ test('login is the default and an encrypted backup restores data in a separate b
     await otherPage.getByRole('button', { name: 'Restaurar perfil' }).click();
     await expect(otherPage.getByText('Portable expense')).toBeVisible();
     await otherPage.reload();
-    await expect(otherPage.getByRole('button', { name: 'Test User' })).toBeVisible();
-    await otherPage.getByLabel('Senha local', { exact: true }).fill('test-password-123');
-    await otherPage.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(otherPage.getByText('Portable expense')).toBeVisible();
   } finally {
     await otherContext.close();
@@ -144,4 +148,47 @@ test('login is the default and an encrypted backup restores data in a separate b
 
   await page.getByRole('navigation', { name: 'Navegação móvel' }).getByRole('button', { name: 'Início' }).click();
   await expect(page.getByText('Portable expense')).toBeVisible();
+});
+
+test('mobile mode switching, monetary masks and vertical-only transaction sheet', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 650 });
+  await createLocalProfile(page);
+  await page.getByRole('button', { name: 'Modo motorista' }).click();
+  await expect(page.getByRole('heading', { name: 'Minha jornada.' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'driver');
+  await page.screenshot({ path: testInfo.outputPath('driver-mobile.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Novo lançamento' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Área')).toHaveValue('driver');
+  const amount = dialog.getByLabel('Valor (R$)');
+  for (const [digit, value] of [['1','0,01'],['2','0,12'],['3','1,23'],['4','12,34'],['5','123,45'],['6','1.234,56']]) {
+    await amount.pressSequentially(digit);
+    await expect(amount).toHaveValue(value);
+  }
+  await amount.press('Backspace');
+  await expect(amount).toHaveValue('123,45');
+  await expect(page.locator('body')).toHaveCSS('position', 'fixed');
+  await expect(dialog).toHaveCSS('overflow-x', 'hidden');
+  await expect(dialog).toHaveCSS('touch-action', 'pan-y');
+  await expect(dialog).toHaveCSS('overflow-y', 'auto');
+  await dialog.evaluate(element => { element.scrollLeft = 100; element.scrollTop = 80; });
+  expect(await dialog.evaluate(element => element.scrollLeft)).toBe(0);
+  expect(await dialog.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await dialog.getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.locator('body')).not.toHaveCSS('position', 'fixed');
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByLabel('Valor da meta (R$)').fill('150000');
+  await expect(page.getByLabel('Valor da meta (R$)')).toHaveValue('1.500,00');
+  await page.getByRole('button', { name: 'Salvar meta' }).click();
+  await expect(page.getByText(/R\$\s*1\.500,00/)).toBeVisible();
+  await page.getByRole('button', { name: 'Modo financeiro' }).click();
+  await expect(page.getByRole('heading', { name: 'Olá, Test.' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('navigation', { name: 'Navegação móvel' }).getByRole('button', { name: 'Cartões' }).click();
+  await page.getByRole('button', { name: 'Novo cartão' }).click();
+  await page.getByLabel('Nome do cartão').fill('Test card');
+  await page.getByLabel('Limite (R$)').fill('250000');
+  await expect(page.getByLabel('Limite (R$)')).toHaveValue('2.500,00');
+  await page.getByRole('button', { name: 'Salvar cartão' }).click();
+  await expect(page.getByText('Test card', { exact: true })).toBeVisible();
 });

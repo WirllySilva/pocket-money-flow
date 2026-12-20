@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { createSchedule, localDate, toCents } from '../domain/finance';
+import { createSchedule, localDate } from '../domain/finance';
+import MoneyInput from './MoneyInput';
 import type { Transaction, TransactionArea, TransactionType, TransactionStatus, PaymentMethod, ScheduleType, VaultData } from '../domain/model';
 
 interface Props { data: VaultData; initial?: Transaction; area?: TransactionArea; save: (items: Transaction[]) => Promise<void>; remove: (id: string, seriesId?: string) => Promise<void>; close: () => void; }
@@ -7,7 +8,7 @@ interface Props { data: VaultData; initial?: Transaction; area?: TransactionArea
 export default function TransactionForm({ data, initial, area: initialArea, save, remove, close }: Props) {
   const [type, setType] = useState<TransactionType>(initial?.type || 'expense');
   const [area, setArea] = useState<TransactionArea>(initial?.area || initialArea || 'personal');
-  const [amount, setAmount] = useState(initial ? (initial.amount / 100).toFixed(2).replace('.', ',') : '');
+  const [amount, setAmount] = useState<number | null>(initial?.amount ?? null);
   const [description, setDescription] = useState(initial?.description || '');
   const [category, setCategory] = useState(initial?.categoryId || (initialArea === 'driver' ? 'fuel' : 'housing'));
   const [date, setDate] = useState(initial?.date || localDate());
@@ -23,7 +24,7 @@ export default function TransactionForm({ data, initial, area: initialArea, save
   const effectiveCategory = categories.some(item => item.id === category) ? category : categories[0]?.id || '';
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('');
-    const cents = toCents(amount);
+    const cents = amount ?? NaN;
     if (!Number.isSafeInteger(cents) || cents <= 0 || !description.trim() || !date || !effectiveCategory) { setError('Preencha um valor válido, descrição, data e categoria.'); return; }
     if (area === 'driver' && !data.preferences.driverEnabled && !initial) { setError('Ative o módulo motorista nas configurações.'); return; }
     const card = method === 'credit' && type === 'expense' ? data.cards.find(item => item.id === cardId) : undefined;
@@ -45,7 +46,7 @@ export default function TransactionForm({ data, initial, area: initialArea, save
   }
   return <form className="form-stack" onSubmit={submit}>
     <div className="segmented"><button type="button" className={type === 'expense' ? 'active expense-tab' : ''} onClick={() => setType('expense')}>Despesa</button><button type="button" className={type === 'income' ? 'active' : ''} onClick={() => { setType('income'); if (method === 'credit') setMethod('pix'); }}>Receita</button></div>
-    <label>Valor (R$)<input className="amount-input" inputMode="decimal" placeholder="0,00" value={amount} onChange={event => setAmount(event.target.value)} required /></label>
+    <label>Valor (R$)<MoneyInput className="amount-input" value={amount} onValueChange={setAmount} required /></label>
     <label>Descrição<input placeholder="Ex.: supermercado" value={description} onChange={event => setDescription(event.target.value)} maxLength={100} required /></label>
     <div className="form-grid"><label>Categoria<select value={effectiveCategory} onChange={event => setCategory(event.target.value)}>{categories.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label><label>{initial?.cardId ? 'Vencimento da parcela' : 'Data'}<input type="date" value={date} onChange={event => setDate(event.target.value)} required /></label></div>
     {data.preferences.driverEnabled && <label>Área<select value={area} onChange={event => setArea(event.target.value as TransactionArea)}><option value="personal">Pessoal</option><option value="driver">Motorista</option></select></label>}
