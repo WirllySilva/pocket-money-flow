@@ -10,6 +10,7 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 - Weekly/monthly/yearly reports, category breakdowns, financial calendar, and period notes.
 - Optional driver module: weekly income, operating expenses, hours, kilometers, rides, goals, and unit economics.
 - Encrypted daily local snapshots (seven most recent days of use), encrypted JSON export, and restore.
+- In-app Portuguese help guide for PWA installation, encrypted backup export and restore, and local data protection; accessible before login as well as from Settings.
 - Mobile-first responsive light/dark UI, web app manifest, offline asset cache, and a GitHub Pages deployment workflow.
 - Optional Google Drive backup upload adapter, disabled until an OAuth web client ID is configured. Cloud authorization and upload require integration testing with a real Google account.
 
@@ -20,6 +21,10 @@ Phones use the default layout, bottom navigation, and bottom-sheet forms. At 701
 ## Voluntary project support
 
 The mobile header and desktop sidebar include an optional support dialog with a public Pix key and a copy button. Contributions are made directly in the donor's banking app, for any amount. The app does not process payments, track donations, collect banking details, or restrict features. The default public address is defined in `src/components/Support.tsx`; override it using `VITE_SUPPORT_PIX_KEY` in a local environment file or GitHub Actions repository variable. Only use a key that is intended to be publicly visible.
+
+## In-app help
+
+The **Como usar** screen can be opened from the login page or the **Mais** settings page without modifying financial records. It explains Android and iPhone installation, recommends installing before creating a profile, and links to the official Chrome and Apple installation documentation. The guide distinguishes daily on-device snapshots from independent encrypted exports, explains how to store an export in Google Drive or iCloud Drive manually, and covers restore on a new device or in an existing profile. It warns against clearing site storage and explains the password and browser-isolation requirements. The signed-in guide provides a shortcut to backup settings, and the signed-out guide provides a shortcut to the restore form. The guide itself is bundled in the PWA and is available offline once the app shell has been cached.
 
 ## Local login and browser isolation
 

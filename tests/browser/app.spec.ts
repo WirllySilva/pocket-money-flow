@@ -238,3 +238,49 @@ test('voluntary Pix support is available in both modes and works on compact phon
   await expect(support.getByText('Valor livre')).toBeVisible();
   await support.getByRole('button', { name: 'Fechar' }).click();
 });
+
+test('help guides installation and recovery before login and opens backup settings after login', async ({ page, context }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Como usar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Como usar.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Android · Chrome' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'iPhone · Safari' })).toBeVisible();
+  await expect(page.getByText('O backup na nuvem não é automático;', { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole('button', { name: 'Ir para restauração' }).click();
+  await expect(page.getByRole('heading', { name: 'Recupere seu perfil' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar ao login' }).click();
+  await createLocalProfile(page);
+
+  const mobileNav = page.getByRole('navigation', { name: 'Navegação móvel' });
+  await mobileNav.getByRole('button', { name: 'Mais' }).click();
+  await page.getByRole('button', { name: /Como usar/ }).click();
+  await expect(mobileNav.getByRole('button', { name: 'Mais' })).toHaveClass('active');
+  await expect(page.getByRole('heading', { name: 'Fazer backup' })).toBeVisible();
+  for (const width of [320, 390, 768, 1360]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Help at ${width}px`).toBeTruthy();
+  }
+  await page.screenshot({ path: testInfo.outputPath('help-desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('help-mobile.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Abrir configurações de backup' }).click();
+  await expect(page.getByRole('heading', { name: 'Backup e segurança' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Exportar backup criptografado' })).toBeVisible();
+  await page.getByRole('switch', { name: 'Tema escuro' }).click();
+  await expect(page.getByRole('switch', { name: 'Tema escuro' })).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: /Como usar/ }).click();
+  await expect(page.getByRole('heading', { name: 'Como usar.' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('help-dark.png') });
+  await page.getByRole('button', { name: 'Voltar para Mais' }).click();
+  await expect(page.getByRole('heading', { name: 'Configurações.' })).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await mobileNav.getByRole('button', { name: 'Mais' }).click();
+  await page.getByRole('button', { name: /Como usar/ }).click();
+  await expect(page.getByRole('heading', { name: 'Como evitar perder seus dados' })).toBeVisible();
+  await context.setOffline(false);
+});

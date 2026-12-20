@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronRight, LockKeyhole, ShieldCheck, UserRound, Wallet } from 'lucide-react';
+import { BookOpen, ChevronRight, LockKeyhole, ShieldCheck, UserRound, Wallet } from 'lucide-react';
 import { createProfile, db, readBackup, unlockProfile, type Profile, type Session } from '../data/vault';
 import { Logo } from './ui';
+import Help from './Help';
 
 type LoginMode = 'unlock' | 'create' | 'restore';
 
@@ -17,6 +18,7 @@ export default function Login({ unlock }: { unlock: (session: Session) => Promis
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -79,6 +81,10 @@ export default function Login({ unlock }: { unlock: (session: Session) => Promis
 
   const unavailable = loading || storageError || busy;
   const canUnlock = !!selected && !unavailable;
+
+  const closeHelp = () => { setHelpOpen(false); window.scrollTo(0, 0); };
+
+  if (helpOpen) return <main className="guest-help"><Logo/><Help back={closeHelp} openRestore={() => { choose('restore'); closeHelp(); }}/></main>;
 
   return (
     <div className="login-layout">
@@ -168,6 +174,7 @@ export default function Login({ unlock }: { unlock: (session: Session) => Promis
                 {mode !== 'restore' && <button className="text-button" disabled={busy} onClick={() => choose('restore')}>Restaurar backup</button>}
               </div>
             </>}
+          <button className="secondary-button" disabled={busy} onClick={() => { setHelpOpen(true); window.scrollTo(0, 0); }}><BookOpen size={17}/> Como usar</button>
           <p className="login-footer"><ShieldCheck size={17} /> Você permanecerá conectado neste navegador até sair do perfil. Use apenas em dispositivos de confiança.</p>
         </div>
       </main>
