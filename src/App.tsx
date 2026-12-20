@@ -11,17 +11,20 @@ import Driver from './components/Driver';
 import Reports from './components/Reports';
 import Settings from './components/Settings';
 import TransactionForm from './components/TransactionForm';
+import Support, { SupportButton } from './components/Support';
 
 type Screen = 'home' | 'cards' | 'reports' | 'driver' | 'settings';
 
 export default function App(){
   const [session,setSession]=useState<Session|null>(null); const sessionRef=useRef<Session|null>(null); const [screen,setScreen]=useState<Screen>('home'); const [month,setMonth]=useState(monthOf(localDate())); const [modal,setModal]=useState<{initial?:Transaction;area?:TransactionArea}|null>(null); const [notice,setNotice]=useState(''); const queue=useRef<Promise<void>>(Promise.resolve());
   const [loadingSession, setLoadingSession] = useState(true);
+  const [supportOpen, setSupportOpen] = useState(false);
   const sessionChannel = useRef<BroadcastChannel | null>(null);
   const resetSession = useCallback(() => {
     sessionRef.current = null;
     setSession(null);
     setModal(null);
+    setSupportOpen(false);
     setScreen('home');
     setNotice('');
     document.documentElement.dataset.theme = 'light';
@@ -78,7 +81,7 @@ export default function App(){
   const {data,profile,key}=session; const navigate=(next:Screen)=>{setScreen(next);window.scrollTo(0,0);}; const open=(initial:Transaction)=>setModal({initial}); const add=(area:TransactionArea=screen==='driver'?'driver':'personal')=>setModal({area});
   const nav: {id:Screen;name:string;icon:typeof House}[]=[{id:'home',name:'Início',icon:House},{id:'cards',name:'Cartões',icon:CreditCard},{id:'reports',name:'Relatórios',icon:BarChart3},...(data.preferences.driverEnabled?[{id:'driver' as const,name:'Motorista',icon:CarFront}]:[]),{id:'settings',name:'Mais',icon:MoreHorizontal}] as const;
   const toggleHide=()=>void commit(current=>({...current,preferences:{...current.preferences,hideAmounts:!current.preferences.hideAmounts}})).catch(()=>setNotice('Não foi possível salvar a configuração.'));
-  return <div className="app-shell"><aside className="sidebar"><Logo/><button className="primary-button new-button" onClick={()=>add()}><Plus size={21}/> Novo lançamento</button><nav aria-label="Navegação principal">{nav.map(({id,name,icon:Icon})=><button key={id} className={screen===id?'active':''} onClick={()=>navigate(id)}><Icon size={21}/><span>{name}</span></button>)}</nav><div className="sidebar-bottom"><div className="secure-label"><ShieldCheck size={19}/><span>Armazenamento local<small>Dados no seu dispositivo</small></span></div><button className="profile-link" onClick={()=>navigate('settings')}><span className="avatar small-avatar"><UserRound size={19}/></span><span>{profile.name}<small>Perfil pessoal</small></span><ChevronRight size={17}/></button></div></aside><header className="mobile-header"><Logo/><button className="logout-button" aria-label="Sair do perfil" onClick={()=>void logout()}><LogOut size={20}/><span>Sair</span></button></header><main className="main-content">
+  return <div className="app-shell"><aside className="sidebar"><Logo/><button className="primary-button new-button" onClick={()=>add()}><Plus size={21}/> Novo lançamento</button><nav aria-label="Navegação principal">{nav.map(({id,name,icon:Icon})=><button key={id} className={screen===id?'active':''} onClick={()=>navigate(id)}><Icon size={21}/><span>{name}</span></button>)}</nav><div className="sidebar-bottom"><SupportButton onClick={()=>setSupportOpen(true)}/><div className="secure-label"><ShieldCheck size={19}/><span>Armazenamento local<small>Dados no seu dispositivo</small></span></div><button className="profile-link" onClick={()=>navigate('settings')}><span className="avatar small-avatar"><UserRound size={19}/></span><span>{profile.name}<small>Perfil pessoal</small></span><ChevronRight size={17}/></button></div></aside><header className="mobile-header"><Logo/><div className="mobile-header-actions"><SupportButton onClick={()=>setSupportOpen(true)}/><button className="logout-button" aria-label="Sair do perfil" onClick={()=>void logout()}><LogOut size={20}/><span>Sair</span></button></div></header><main className="main-content">
     {data.preferences.driverEnabled && (screen==='home'||screen==='driver') && <div className="mode-switch" role="group" aria-label="Alternar modo"><button aria-label="Modo financeiro" aria-pressed={screen==='home'} onClick={()=>navigate('home')}><Wallet size={19}/> Financeiro</button><button aria-label="Modo motorista" aria-pressed={screen==='driver'} onClick={()=>navigate('driver')}><CarFront size={19}/> Motorista</button></div>}
     {screen==='home'&&<Dashboard data={data} month={month} onMonth={setMonth} name={profile.name} add={()=>add()} open={open} toggleHide={toggleHide}/>}
     {screen==='cards'&&<Cards data={data} month={month} onMonth={setMonth} commit={commit} open={open}/>}
@@ -87,6 +90,7 @@ export default function App(){
     {screen==='settings'&&<Settings profile={profile} keyRef={key} data={data} commit={commit} lock={()=>void logout()} goDriver={()=>navigate('driver')} removeProfile={async()=>{await deleteProfile(profile.id);resetSession();sessionChannel.current?.postMessage('logout');}}/>}
     {notice&&<p className="notice" role="status">{notice}</p>}</main><nav className="bottom-nav" aria-label="Navegação móvel"><button className={screen==='home'?'active':''} onClick={()=>navigate('home')}><House size={22}/><small>Início</small></button><button className={screen==='cards'?'active':''} onClick={()=>navigate('cards')}><CreditCard size={22}/><small>Cartões</small></button><button className="nav-add" aria-label="Novo lançamento" onClick={()=>add()}><Plus size={30}/></button><button className={screen==='reports'?'active':''} onClick={()=>navigate('reports')}><BarChart3 size={22}/><small>Relatórios</small></button><button className={screen==='settings'?'active':''} onClick={()=>navigate('settings')}><MoreHorizontal size={22}/><small>Mais</small></button></nav>
 
+    {supportOpen&&<Support close={()=>setSupportOpen(false)}/>}
     {modal&&<Modal title={modal.initial?'Editar lançamento':'Novo lançamento'} close={()=>setModal(null)}><TransactionForm data={data} initial={modal.initial} area={modal.area} close={()=>setModal(null)} save={items=>commit(current=>({...current,transactions:[...current.transactions.filter(item=>!items.some(entry=>entry.id===item.id)),...items]}))} remove={(id,seriesId)=>commit(current=>({...current,transactions:current.transactions.filter(item=>seriesId?item.seriesId!==seriesId:item.id!==id)}))}/></Modal>}
   </div>;
 }

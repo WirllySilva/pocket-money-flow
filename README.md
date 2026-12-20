@@ -17,6 +17,10 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 
 Phones use the default layout, bottom navigation, and bottom-sheet forms. At 701px, the interface progressively gains space and additional columns while retaining touch navigation. At 1024px, the desktop sidebar replaces the bottom navigation; at 1200px, the dashboard expands into two columns. Safe-area insets and 16px form fields support mobile PWA use.
 
+## Voluntary project support
+
+The mobile header and desktop sidebar include an optional support dialog with a public Pix key and a copy button. Contributions are made directly in the donor's banking app, for any amount. The app does not process payments, track donations, collect banking details, or restrict features. The default public address is defined in `src/components/Support.tsx`; override it using `VITE_SUPPORT_PIX_KEY` in a local environment file or GitHub Actions repository variable. Only use a key that is intended to be publicly visible.
+
 ## Local login and browser isolation
 
 The app opens on the login screen on a first visit or after sign-out. Select an existing local profile to unlock it, create a new profile, or restore an encrypted backup. After successful authentication, it remembers one active profile in that browser and restores the latest encrypted vault on reopening, even offline. Sign-out removes the remembered key and returns to login without deleting any financial data. Other open tabs receive a sign-out signal when BroadcastChannel is supported. Profiles and financial records are stored in the browser's IndexedDB; a different browser, browser profile, private session, or storage partition does not automatically share these records. Opening the app elsewhere does not delete the source profile.

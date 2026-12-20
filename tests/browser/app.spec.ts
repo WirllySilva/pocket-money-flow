@@ -192,3 +192,49 @@ test('mobile mode switching, monetary masks and vertical-only transaction sheet'
   await page.getByRole('button', { name: 'Salvar cartão' }).click();
   await expect(page.getByText('Test card', { exact: true })).toBeVisible();
 });
+
+test('voluntary Pix support is available in both modes and works on compact phones and desktops', async ({ page }, testInfo) => {
+  // Exercise the clipboard action without changing the host system clipboard.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (value: string) => { document.documentElement.dataset.copiedPix = value; },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await createLocalProfile(page);
+  const supportButton = page.getByRole('button', { name: 'Apoiar o projeto' });
+  await expect(supportButton).toBeVisible();
+  expect(await page.locator('.mobile-header').evaluate(element => element.scrollWidth <= element.clientWidth)).toBeTruthy();
+  await supportButton.click();
+  const support = page.getByRole('dialog', { name: 'Apoie o projeto' });
+  const keyField = support.getByLabel('Chave Pix', { exact: true });
+  const key = await keyField.inputValue();
+  expect(key).toBeTruthy();
+  await expect(keyField).not.toBeEditable();
+  await support.getByRole('button', { name: 'Copiar chave Pix' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-copied-pix', key);
+  await expect(support.getByRole('button', { name: 'Chave copiada!' })).toBeVisible();
+  await support.getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByRole('heading', { name: 'Olá, Test.' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('support-header-mobile.png') });
+  await page.getByRole('button', { name: 'Modo motorista' }).click();
+  await supportButton.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'driver');
+  await expect(support).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('support-dialog-driver.png') });
+  await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
+    configurable: true,
+    value: async () => { throw new Error('Clipboard access denied'); },
+  }));
+  await support.getByRole('button', { name: 'Copiar chave Pix' }).click();
+  await expect(support.getByRole('status')).toContainText('Selecione e copie a chave manualmente.');
+  await expect(keyField).toBeFocused();
+  await support.getByRole('button', { name: 'Fechar' }).click();
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await supportButton.click();
+  await expect(support).toBeVisible();
+  await expect(support.getByText('Valor livre')).toBeVisible();
+  await support.getByRole('button', { name: 'Fechar' }).click();
+});

@@ -25,6 +25,7 @@ jobs:
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_APP_BUILD: ${{ github.sha }}
+          VITE_SUPPORT_PIX_KEY: ${{ vars.VITE_SUPPORT_PIX_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
