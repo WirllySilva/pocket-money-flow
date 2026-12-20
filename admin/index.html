@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pocket Money Flow Admin</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script defer src="/admin.js"></script>
+</head>
+<body>
+  <header class="header"><div class="brand"><span class="mark">P</span><div><strong>pocket<span>.</span></strong><small>MONEY FLOW · ADMIN</small></div></div><span class="private">Acesso privado · local</span><button id="logout" hidden>Sair</button></header>
+  <main>
+    <section id="login" class="login-card" hidden>
+      <h1>Painel administrativo</h1><p>Acesse exclusivamente com a conta de administrador do Supabase.</p>
+      <form id="login-form"><label>E-mail administrativo<input type="email" id="email" required autocomplete="username"></label><label>Senha administrativa<input type="password" id="password" required autocomplete="current-password"></label><button class="primary" id="login-button">Entrar</button></form>
+      <p id="login-status" role="status"></p>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="heading"><div><p class="eyebrow">ESTATÍSTICAS OPCIONAIS</p><h1>Acessos ao aplicativo<span>.</span></h1><p>Instalações que autorizaram o compartilhamento de estatísticas.</p></div><button id="refresh">Atualizar</button></div>
+      <p id="status" role="status">Carregando registros...</p>
+      <div class="metrics" aria-label="Indicadores de acessos">
+        <article><span>Instalações · 90 dias</span><strong id="total">—</strong><small>Registros ativos retidos</small></article>
+        <article class="onlineMetric"><span>Online agora</span><strong id="online">—</strong><small>Sinal nos últimos 2 min</small></article>
+        <article><span>Ativas hoje</span><strong id="today">—</strong><small>Horário de Pernambuco</small></article>
+        <article><span>Últimos 7 dias</span><strong id="week">—</strong><small>Instalações ativas</small></article>
+        <article><span>Novas hoje</span><strong id="new_today">—</strong><small>Primeiro acesso hoje</small></article>
+      </div>
+      <section class="panel"><div class="heading compact"><div><h2>Instalações identificadas</h2><p>Registros mais recentes, até 500.</p></div><label class="filter">Filtrar sistema<select id="platform"><option value="all">Todos</option><option>Android</option><option>iOS</option><option>Windows</option><option>macOS</option><option>Linux</option><option value="Other">Outros</option></select></label></div>
+        <div class="table-wrap"><table><thead><tr><th>Identificador</th><th>Sistema</th><th>Primeiro acesso</th><th>Último acesso</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" hidden>Nenhum registro disponível.</p></section>
+      <p class="footnote">Os números representam instalações/navegadores participantes, não pessoas ou aparelhos físicos únicos. Online indica atividade recente em uma janela visível e conectada; acessos offline ou sem autorização não são contabilizados. Registros sem atividade são removidos pela rotina de retenção após 90 dias. O painel não acessa finanças, perfis locais ou senhas dos usuários.</p>
+    </section>
+  </main>
+</body>
+</html>

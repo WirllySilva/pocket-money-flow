@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build && node scripts/generate-sw.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "icons": "node scripts/generate-icons.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "admin": "node --env-file-if-exists=.env.admin admin/server.mjs"
   },
   "keywords": [],
   "author": "",

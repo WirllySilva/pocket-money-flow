@@ -284,3 +284,46 @@ test('help guides installation and recovery before login and opens backup settin
   await expect(page.getByRole('heading', { name: 'Como evitar perder seus dados' })).toBeVisible();
   await context.setOffline(false);
 });
+
+test('privacy information is available before login and in settings without enabling statistics', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Privacidade e termos', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Política de privacidade' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Termos de uso' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await createLocalProfile(page);
+  await page.getByRole('navigation', { name: 'Navegação móvel' }).getByRole('button', { name: 'Mais' }).click();
+  await page.getByRole('button', { name: /Privacidade e termos/ }).click();
+  await expect(page.getByRole('heading', { name: 'Estatísticas de acesso' })).toBeVisible();
+  await expect(page.getByText(/Nenhuma permissão concedida|Monitoramento indisponível nesta versão/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('privacy-mobile.png') });
+});
+
+test('configured access statistics send only after opt-in and request deletion on opt-out', async ({ page }) => {
+  test.skip(!process.env.VITE_SUPABASE_URL || !process.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Build and run with a dedicated mock Supabase configuration.');
+  const requests: { name: string; body: Record<string, unknown> }[] = [];
+  await page.route('https://*.supabase.co/rest/v1/rpc/pmf_*', async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
+    requests.push({ name: route.request().url().split('/').pop()!, body: route.request().postDataJSON() });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: 'true' });
+  });
+  await page.goto('/');
+  const prompt = page.getByRole('region', { name: 'Estatísticas opcionais' });
+  await expect(prompt).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await prompt.getByRole('button', { name: 'Não permitir' }).click();
+  await page.reload(); await expect(prompt).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+  await page.getByRole('button', { name: 'Privacidade e termos', exact: true }).click();
+  await page.getByRole('button', { name: 'Permitir estatísticas' }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0].name).toBe('pmf_record_access');
+  expect(Object.keys(requests[0].body).sort()).toEqual(['p_platform', 'p_token']);
+  const token = requests[0].body.p_token; expect(token).toMatch(/^[a-f0-9]{64}$/);
+  await page.getByRole('button', { name: 'Não permitir' }).click();
+  await expect.poll(() => requests.find(entry => entry.name === 'pmf_revoke_access')?.body.p_token).toBe(token);
+  await expect(page.getByText('Compartilhamento desativado')).toBeVisible();
+  await expect(page.getByText(/A exclusão do registro anterior está pendente/)).toHaveCount(0);
+});

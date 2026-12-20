@@ -11,6 +11,7 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 - Optional driver module: weekly income, operating expenses, hours, kilometers, rides, goals, and unit economics.
 - Encrypted daily local snapshots (seven most recent days of use), encrypted JSON export, and restore.
 - In-app Portuguese help guide for PWA installation, encrypted backup export and restore, and local data protection; accessible before login as well as from Settings.
+- Optional access statistics with explicit opt-in, a separate localhost administrator dashboard, and Portuguese privacy/terms screens. Supabase configuration and live integration validation are required before enabling the feature.
 - Mobile-first responsive light/dark UI, web app manifest, offline asset cache, and a GitHub Pages deployment workflow.
 - Optional Google Drive backup upload adapter, disabled until an OAuth web client ID is configured. Cloud authorization and upload require integration testing with a real Google account.
 
@@ -25,6 +26,10 @@ The mobile header and desktop sidebar include an optional support dialog with a 
 ## In-app help
 
 The **Como usar** screen can be opened from the login page or the **Mais** settings page without modifying financial records. It explains Android and iPhone installation, recommends installing before creating a profile, and links to the official Chrome and Apple installation documentation. The guide distinguishes daily on-device snapshots from independent encrypted exports, explains how to store an export in Google Drive or iCloud Drive manually, and covers restore on a new device or in an existing profile. It warns against clearing site storage and explains the password and browser-isolation requirements. The signed-in guide provides a shortcut to backup settings, and the signed-out guide provides a shortcut to the restore form. The guide itself is bundled in the PWA and is available offline once the app shell has been cached.
+
+## Optional access statistics and local administration
+
+See [Access analytics setup](docs/ACCESS-ANALYTICS.md) for the dedicated Supabase configuration, consent behavior, 90-day retention policy, security boundaries, and private administrator dashboard (`npm run admin`). All financial data stays in the existing local vault. No counts are fabricated when the service is disabled or unavailable.
 
 ## Local login and browser isolation
 

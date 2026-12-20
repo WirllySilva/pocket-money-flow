@@ -3,10 +3,12 @@ import { BookOpen, ChevronRight, LockKeyhole, ShieldCheck, UserRound, Wallet } f
 import { createProfile, db, readBackup, unlockProfile, type Profile, type Session } from '../data/vault';
 import { Logo } from './ui';
 import Help from './Help';
+import Privacy, { AnalyticsPrompt } from './Privacy';
+import type { AccessAnalytics } from '../data/analytics';
 
 type LoginMode = 'unlock' | 'create' | 'restore';
 
-export default function Login({ unlock }: { unlock: (session: Session) => Promise<void> }) {
+export default function Login({ unlock, analytics }: { unlock: (session: Session) => Promise<void>; analytics: AccessAnalytics }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState(false);
@@ -19,6 +21,7 @@ export default function Login({ unlock }: { unlock: (session: Session) => Promis
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -85,6 +88,7 @@ export default function Login({ unlock }: { unlock: (session: Session) => Promis
   const closeHelp = () => { setHelpOpen(false); window.scrollTo(0, 0); };
 
   if (helpOpen) return <main className="guest-help"><Logo/><Help back={closeHelp} openRestore={() => { choose('restore'); closeHelp(); }}/></main>;
+  if (privacyOpen) return <main className="guest-help"><Logo/><Privacy analytics={analytics} back={() => { setPrivacyOpen(false); window.scrollTo(0, 0); }}/></main>;
 
   return (
     <div className="login-layout">
@@ -175,6 +179,8 @@ export default function Login({ unlock }: { unlock: (session: Session) => Promis
               </div>
             </>}
           <button className="secondary-button" disabled={busy} onClick={() => { setHelpOpen(true); window.scrollTo(0, 0); }}><BookOpen size={17}/> Como usar</button>
+          <AnalyticsPrompt analytics={analytics} openPrivacy={() => { setPrivacyOpen(true); window.scrollTo(0, 0); }}/>
+          <button className="text-button" disabled={busy} onClick={() => { setPrivacyOpen(true); window.scrollTo(0, 0); }}>Privacidade e termos</button>
           <p className="login-footer"><ShieldCheck size={17} /> Você permanecerá conectado neste navegador até sair do perfil. Use apenas em dispositivos de confiança.</p>
         </div>
       </main>
