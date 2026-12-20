@@ -4,7 +4,7 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 
 ## Current release: 0.1.0 (development MVP)
 
-- Local encrypted profiles, password unlock, and automatic inactivity lock.
+- Login-first entry screen, local encrypted profiles, password unlock, and automatic inactivity lock.
 - Personal income and expense tracking, search, categories, payment status, installment schedules, and finite monthly recurrence schedules.
 - Credit cards, invoice dates, outstanding limits, and invoice settlement without duplicate expense records.
 - Weekly/monthly/yearly reports, category breakdowns, financial calendar, and period notes.
@@ -16,6 +16,12 @@ A local-first Progressive Web App for personal finances and ride-hailing driver 
 ## Mobile-first layout
 
 Phones use the default layout, bottom navigation, and bottom-sheet forms. At 701px, the interface progressively gains space and additional columns while retaining touch navigation. At 1024px, the desktop sidebar replaces the bottom navigation; at 1200px, the dashboard expands into two columns. Safe-area insets and 16px form fields support mobile PWA use.
+
+## Local login and browser isolation
+
+The app opens on the login screen, including on a first visit. Select an existing local profile to unlock it, create a new profile, or restore an encrypted backup. Profiles and financial records are stored in the browser's IndexedDB; a different browser, browser profile, private session, or storage partition does not automatically share these records. Opening the app elsewhere does not delete the source profile.
+
+To transfer a copy, export an encrypted backup from Settings, open the app in the target browser, select Restore backup on the login screen, and enter the backup password. The restored profile is an independent copy, not a synchronized account. Keep external backups and use a consistent browser/site origin for everyday access. Automatic cross-browser synchronization requires an additional shared storage service and is outside the current local-only scope.
 
 ## Prerequisites and local development
 

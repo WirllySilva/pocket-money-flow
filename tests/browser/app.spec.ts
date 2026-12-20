@@ -2,6 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function createLocalProfile(page: Page) {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Entrar no seu perfil' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Seu nome')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Criar perfil', exact: true }).click();
   await page.getByLabel('Seu nome').fill('Test User');
   await page.getByLabel('Senha local', { exact: true }).fill('test-password-123');
   await page.getByLabel('Confirme a senha').fill('test-password-123');
@@ -29,16 +33,16 @@ test('local profile, encrypted storage, transaction persistence and offline relo
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await page.getByLabel('Senha local', { exact: true }).fill('wrong-password');
-  await page.getByRole('button', { name: 'Desbloquear', exact: true }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Senha incorreta');
   await page.getByLabel('Senha local', { exact: true }).fill('test-password-123');
-  await page.getByRole('button', { name: 'Desbloquear', exact: true }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByText('Test grocery')).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await context.setOffline(true);
   await page.goto('/');
   await page.getByLabel('Senha local', { exact: true }).fill('test-password-123');
-  await page.getByRole('button', { name: 'Desbloquear', exact: true }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByText('Test grocery')).toBeVisible();
   await context.setOffline(false);
 });
@@ -95,4 +99,49 @@ test('mobile-first layout fits phones, tablets, and desktops', async ({ page }) 
     await assertNoOverflow(width, 'Transaction form');
     await page.getByRole('button', { name: 'Fechar', exact: true }).click();
   }
+});
+
+test('login is the default and an encrypted backup restores data in a separate browser context', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Entrar no seu perfil' })).toBeVisible();
+  await page.getByRole('button', { name: 'Criar perfil', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Crie seu perfil' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar ao login' }).click();
+  await expect(page.getByRole('heading', { name: 'Entrar no seu perfil' })).toBeVisible();
+  await createLocalProfile(page);
+  await page.getByRole('button', { name: 'Novo lançamento', exact: true }).first().click();
+  await page.getByLabel('Valor (R$)').fill('45,00');
+  await page.getByLabel('Descrição').fill('Portable expense');
+  await page.getByLabel('Categoria').selectOption('groceries');
+  await page.getByRole('button', { name: 'Salvar lançamento' }).click();
+  await expect(page.getByText('Portable expense')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Navegação móvel' }).getByRole('button', { name: 'Mais' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar backup criptografado' }).click();
+  const backupPath = await (await downloadPromise).path();
+
+  const otherContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const otherPage = await otherContext.newPage();
+    await otherPage.goto(page.url());
+    await expect(otherPage.getByRole('heading', { name: 'Entrar no seu perfil' })).toBeVisible();
+    await expect(otherPage.getByText('Nenhum perfil encontrado neste navegador.', { exact: false })).toBeVisible();
+    await expect(otherPage.getByRole('button', { name: 'Entrar', exact: true })).toBeDisabled();
+    await otherPage.getByRole('button', { name: 'Restaurar backup' }).click();
+    await otherPage.getByLabel('Arquivo de backup').setInputFiles(backupPath);
+    await otherPage.getByLabel('Senha do backup').fill('test-password-123');
+    await otherPage.getByRole('button', { name: 'Restaurar perfil' }).click();
+    await expect(otherPage.getByText('Portable expense')).toBeVisible();
+    await otherPage.reload();
+    await expect(otherPage.getByRole('button', { name: 'Test User' })).toBeVisible();
+    await otherPage.getByLabel('Senha local', { exact: true }).fill('test-password-123');
+    await otherPage.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(otherPage.getByText('Portable expense')).toBeVisible();
+  } finally {
+    await otherContext.close();
+  }
+
+  await page.getByRole('navigation', { name: 'Navegação móvel' }).getByRole('button', { name: 'Início' }).click();
+  await expect(page.getByText('Portable expense')).toBeVisible();
 });

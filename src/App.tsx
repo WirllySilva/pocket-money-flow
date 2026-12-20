@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { BarChart3, CarFront, ChevronRight, CreditCard, House, LockKeyhole, MoreHorizontal, Plus, ShieldCheck, UserRound, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BarChart3, CarFront, ChevronRight, CreditCard, House, LockKeyhole, MoreHorizontal, Plus, ShieldCheck, UserRound } from 'lucide-react';
 import type { Transaction, TransactionArea, VaultData } from './domain/model';
 import { localDate, monthOf } from './domain/finance';
-import { createProfile, dailyBackup, db, deleteProfile, readBackup, saveProfile, unlockProfile, type Profile } from './data/vault';
+import { dailyBackup, deleteProfile, saveProfile } from './data/vault';
 import { Logo, Modal } from './components/ui';
 import Dashboard from './components/Dashboard';
+import Login, { type Session } from './components/Login';
 import Cards from './components/Cards';
 import Driver from './components/Driver';
 import Reports from './components/Reports';
@@ -12,22 +13,6 @@ import Settings from './components/Settings';
 import TransactionForm from './components/TransactionForm';
 
 type Screen = 'home' | 'cards' | 'reports' | 'driver' | 'settings';
-interface Session { profile: Profile; key: CryptoKey; data: VaultData; }
-
-function Login({ unlock }: { unlock: (session: Session) => void }) {
-  const [profiles,setProfiles]=useState<Profile[]>([]); const [loading,setLoading]=useState(true); const [selected,setSelected]=useState<Profile|null>(null); const [mode,setMode]=useState<'create'|'unlock'|'restore'>('create'); const [name,setName]=useState(''); const [password,setPassword]=useState(''); const [confirmation,setConfirmation]=useState(''); const [file,setFile]=useState<File|null>(null); const [error,setError]=useState(''); const [busy,setBusy]=useState(false);
-  useEffect(()=>{ void db.profiles.toArray().then(items=>{setProfiles(items); if(items.length){setSelected(items[0]);setMode('unlock');}}).catch(()=>setError('Não foi possível abrir o armazenamento local. Utilize um navegador compatível.')).finally(()=>setLoading(false)); },[]);
-  function choose(next: 'create'|'unlock'|'restore', profile?: Profile){setError('');setPassword('');setConfirmation('');setMode(next);setSelected(profile||null);}
-  async function submit(event: FormEvent){event.preventDefault();setError('');setBusy(true);try{
-    if(mode==='unlock'&&selected){const result=await unlockProfile(selected,password);unlock({profile:selected,...result});}
-    else if(mode==='restore'){if(!file)throw new Error('Missing backup');const result=await readBackup(file,password);unlock(await createProfile(result.name,password,result.data));}
-    else { if(password.length<8||password!==confirmation||!name.trim()){setError('Informe seu nome e uma senha de pelo menos 8 caracteres, confirmada corretamente.');return;} unlock(await createProfile(name,password)); }
-  }catch{setError(mode==='create'?'Não foi possível criar o perfil. Verifique o armazenamento.':'Senha incorreta, arquivo inválido ou armazenamento indisponível.');}finally{setBusy(false);}}
-  return <div className="login-layout"><section className="login-feature"><Logo/><div className="login-art"><div className="art-orbit"/><div className="art-card"><Wallet size={33}/><span>Seu saldo, seu ritmo.</span><strong>R$ 0,00</strong><div><i/><i/><i/><i/><i/><i/><i/></div></div><div className="art-chip"><ShieldCheck size={23}/> Privacidade local</div></div><div><h1>Seu dinheiro.<br/>Seu controle<span>.</span></h1><p>Organize sua vida financeira e acompanhe sua jornada, mesmo offline.</p></div><small>Pocket Money Flow</small></section><main className="login-main"><Logo/><div className="login-form"><p className="eyebrow">BEM-VINDO</p><h2>{mode==='unlock'?'Desbloqueie seu perfil':mode==='restore'?'Recupere seu perfil':'Comece a organizar suas finanças'}</h2><p>{mode==='create'?'Crie um perfil local. Seus dados serão criptografados neste dispositivo.':mode==='restore'?'Importe seu arquivo de backup criptografado.':'Seus dados estão protegidos pela sua senha local.'}</p>
-      {loading ? <p>Carregando perfis…</p> : <>{profiles.length>0&&<div className="profile-list">{profiles.map(profile=><button key={profile.id} className={selected?.id===profile.id?'selected':''} onClick={()=>choose('unlock',profile)}><UserRound size={19}/><strong>{profile.name}</strong><ChevronRight size={17}/></button>)}</div>}
-      <form className="form-stack" onSubmit={submit}>{mode==='create'&&<label>Seu nome<input value={name} onChange={e=>setName(e.target.value)} placeholder="Como quer ser chamado?" required maxLength={60}/></label>}{mode==='restore'&&<label>Arquivo de backup<input type="file" accept=".json,application/json" required onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}<label>Senha {mode==='restore'?'do backup':'local'}<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='create'?'No mínimo 8 caracteres':'Digite sua senha'} required autoComplete={mode==='create'?'new-password':'current-password'}/></label>{mode==='create'&&<><label>Confirme a senha<input type="password" autoComplete="new-password" value={confirmation} onChange={e=>setConfirmation(e.target.value)} required/></label><p className="notice small"><LockKeyhole size={17}/> Não existe recuperação da senha local. Guarde-a em um local seguro.</p></>}{error&&<p role="alert" className="error">{error}</p>}<button className="primary-button" disabled={busy}>{busy?'Aguarde…':mode==='unlock'?'Desbloquear':mode==='restore'?'Restaurar perfil':'Criar perfil'}</button></form><div className="login-actions">{mode!=='create'&&<button className="text-button" onClick={()=>choose('create')}>Criar outro perfil</button>}{mode!=='restore'&&<button className="text-button" onClick={()=>choose('restore')}>Restaurar backup</button>}{mode!=='unlock'&&profiles.length>0&&<button className="text-button" onClick={()=>choose('unlock',profiles[0])}>Voltar aos perfis</button>}</div></>}
-      <p className="login-footer"><ShieldCheck size={17}/> Seus dados financeiros ficam no seu aparelho.</p></div></main></div>;
-}
 
 export default function App(){
   const [session,setSession]=useState<Session|null>(null); const sessionRef=useRef<Session|null>(null); const [screen,setScreen]=useState<Screen>('home'); const [month,setMonth]=useState(monthOf(localDate())); const [modal,setModal]=useState<{initial?:Transaction;area?:TransactionArea}|null>(null); const [notice,setNotice]=useState(''); const queue=useRef<Promise<void>>(Promise.resolve());
