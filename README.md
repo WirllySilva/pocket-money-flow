@@ -46,6 +46,12 @@ With Google Chrome installed, run `npm run test:e2e` after building for browser 
 
 The production build generates `dist/`, including a versioned service worker and asset precache. Test installation/offline behavior against `npm run preview`, not the development server. On Android, install from the browser menu. On iOS, use Safari's Share menu and Add to Home Screen.
 
+### PWA updates
+
+The service worker precaches the complete release before taking control, prefers the live HTML for online launches, and falls back to the matching precached app shell offline. The app checks for service worker updates on launch, when returning to the foreground, and when the network reconnects. If a newer worker takes control while the app is open, an update notification allows the user to reload after finishing their edits. No automatic reload interrupts an active form. GitHub Pages releases include the short commit identifier in Settings to identify the installed build.
+
+Updating the app replaces its asset caches, not the IndexedDB database. Do not clear site data to force an update. If an older release remains open, close all tabs or installed app windows for the same site, reconnect, and reopen it.
+
 ## Source organization
 
 ```text
